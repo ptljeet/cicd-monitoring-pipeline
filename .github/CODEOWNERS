@@ -1,0 +1,6 @@
+# Replace @OWNER with your GitHub username. Combined with branch protection ("Require review from Code Owners"),
+# every change to these paths needs your explicit approval.
+*                    @OWNER
+/.github/workflows/  @OWNER
+/monitoring/         @OWNER
+/docs/runbooks/      @OWNER

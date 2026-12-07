@@ -1,0 +1,116 @@
+name: Deploy to GCP Cloud Run
+
+# Push to main -> CI (reusable) -> manual approval (environment) -> build/push -> deploy -> smoke test -> auto-rollback on failure.
+# The deploy job is skipped until the repo variables from scripts/bootstrap-gcp.sh are set.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # lets the job ask GitHub for an OIDC token (Workload Identity Federation)
+
+concurrency:
+  group: deploy-gcp
+  cancel-in-progress: false   # never cancel a deploy half way
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION }}
+  PREFIX: ${{ vars.GCP_SERVICE_PREFIX }}
+  REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPO }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    if: ${{ vars.GCP_PROJECT_ID != '' }}
+    runs-on: ubuntu-latest
+    environment: production-gcp      # add required reviewers in repo Settings -> Environments for an approval gate
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Remember current revisions (for rollback)
+        run: |
+          for s in api orders web; do
+            prev=$(gcloud run services describe "${PREFIX}-$s" --region "$REGION" \
+              --format='value(status.latestReadyRevisionName)' 2>/dev/null || true)
+            echo "PREV_${s^^}=$prev" >> "$GITHUB_ENV"
+          done
+
+      - name: Build and push images
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          for s in api orders web; do
+            docker build -t "${REGISTRY}/${PREFIX}-$s:${GITHUB_SHA}" "services/$s"
+            docker push "${REGISTRY}/${PREFIX}-$s:${GITHUB_SHA}"
+          done
+
+      - name: Deploy API (Node)
+        id: api
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.PREFIX }}-api
+          region: ${{ env.REGION }}
+          image: ${{ env.REGISTRY }}/${{ env.PREFIX }}-api:${{ github.sha }}
+          env_vars: APP_VERSION=${{ github.sha }}
+          flags: --allow-unauthenticated
+
+      - name: Deploy Orders (Spring Boot)
+        id: orders
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.PREFIX }}-orders
+          region: ${{ env.REGION }}
+          image: ${{ env.REGISTRY }}/${{ env.PREFIX }}-orders:${{ github.sha }}
+          env_vars: APP_VERSION=${{ github.sha }}
+          flags: --allow-unauthenticated --memory=512Mi --cpu-boost
+
+      - name: Deploy Web (React) - pointed at the two backends
+        id: web
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.PREFIX }}-web
+          region: ${{ env.REGION }}
+          image: ${{ env.REGISTRY }}/${{ env.PREFIX }}-web:${{ github.sha }}
+          env_vars: APP_VERSION=${{ github.sha }},API_URL=${{ steps.api.outputs.url }},ORDERS_URL=${{ steps.orders.outputs.url }}
+          flags: --allow-unauthenticated
+
+      - name: Smoke test (and verify the new version is really live)
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ steps.api.outputs.url }}/health"    | grep -q "${GITHUB_SHA}"
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ steps.orders.outputs.url }}/api/ping" | grep -q "${GITHUB_SHA}"
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ steps.web.outputs.url }}/config.js"  | grep -q "${GITHUB_SHA}"
+          echo "All three services are healthy and serving ${GITHUB_SHA}"
+
+      - name: Roll back to the previous revisions
+        if: failure()
+        run: |
+          for s in api orders web; do
+            var="PREV_${s^^}"; prev="${!var:-}"
+            if [ -n "$prev" ]; then
+              gcloud run services update-traffic "${PREFIX}-$s" --region "$REGION" --to-revisions "${prev}=100"
+            else
+              echo "No previous revision for $s (first deploy) - nothing to roll back to"
+            fi
+          done
+
+      - name: Job summary
+        if: success()
+        run: |
+          {
+            echo "### Deployed ${GITHUB_SHA::7} to Cloud Run"
+            echo "- Web: ${{ steps.web.outputs.url }}"
+            echo "- API: ${{ steps.api.outputs.url }}"
+            echo "- Orders: ${{ steps.orders.outputs.url }}"
+          } >> "$GITHUB_STEP_SUMMARY"

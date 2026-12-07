@@ -1,0 +1,26 @@
+# Recording rules: the Node app and the Spring app name their metrics differently.
+# These rules normalise both into the same series so dashboards and alerts are written once.
+groups:
+  - name: service-sli
+    rules:
+      # ---- request rate ----
+      - record: service:http_requests:rate1m
+        expr: sum by (job) (rate(http_requests_total[1m]))
+      - record: service:http_requests:rate1m
+        expr: sum by (job) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[1m]))
+
+      # ---- 5xx rate ----
+      - record: service:http_errors:rate1m
+        expr: sum by (job) (rate(http_requests_total{status=~"5.."}[1m]))
+      - record: service:http_errors:rate1m
+        expr: sum by (job) (rate(http_server_requests_seconds_count{status=~"5..",uri!~"/actuator.*"}[1m]))
+
+      # ---- p95 latency (seconds) ----
+      - record: service:http_latency_p95:rate1m
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[1m])))
+      - record: service:http_latency_p95:rate1m
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[1m])))
+
+      # ---- error ratio (needs the two rules above, so it is in the same group, after them) ----
+      - record: service:http_error_ratio:rate1m
+        expr: service:http_errors:rate1m / service:http_requests:rate1m

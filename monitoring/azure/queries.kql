@@ -1,0 +1,38 @@
+// Saved Log Analytics queries for the Container Apps environment.
+// Portal: Log Analytics workspace -> Logs. Replace the app name with yours.
+
+// 1) Latest console output of one app
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s == "demo-api"
+| order by TimeGenerated desc
+| take 100
+
+// 2) Structured (JSON) logs from the Node API, filtered to errors
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s == "demo-api"
+| extend j = parse_json(Log_s)
+| where tostring(j.severity) == "ERROR"
+| project TimeGenerated, message = tostring(j.message), requestId = tostring(j.requestId), status = toint(j.status), durationMs = toint(j.durationMs)
+| order by TimeGenerated desc
+
+// 3) Slowest requests in the last hour
+ContainerAppConsoleLogs_CL
+| where TimeGenerated > ago(1h) and ContainerAppName_s == "demo-api"
+| extend j = parse_json(Log_s)
+| where isnotnull(j.durationMs)
+| top 20 by toint(j.durationMs) desc
+| project TimeGenerated, route = tostring(j.route), durationMs = toint(j.durationMs), requestId = tostring(j.requestId)
+
+// 4) Errors per minute (chart)
+ContainerAppConsoleLogs_CL
+| where TimeGenerated > ago(1h)
+| extend j = parse_json(Log_s)
+| where tostring(j.severity) == "ERROR"
+| summarize errors = count() by bin(TimeGenerated, 1m), ContainerAppName_s
+| render timechart
+
+// 5) Platform events: restarts, failed probes, image pull problems
+ContainerAppSystemLogs_CL
+| where TimeGenerated > ago(1h)
+| project TimeGenerated, ContainerAppName_s, Reason_s, Log_s
+| order by TimeGenerated desc

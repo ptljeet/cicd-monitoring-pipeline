@@ -1,0 +1,42 @@
+server:
+  port: ${PORT:8081}
+  shutdown: graceful            # finish in-flight requests on SIGTERM (Cloud Run / ACA stop signal)
+
+spring:
+  application:
+    name: orders-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+app:
+  version: ${APP_VERSION:dev}
+  cors-origin: "${CORS_ORIGIN:*}"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true           # /actuator/health/liveness and /readiness
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # emit _bucket series so Prometheus can compute p95
+    tags:
+      application: orders-service
+
+---
+# Activated in the container image: one JSON log line per event (Logstash JSON format, built into Spring Boot 3.4).
+# Azure Log Analytics stores the line and KQL can parse_json() it. Note: Cloud Logging will show the message but
+# will not map Spring's "level" field to severity; Spring Boot 3.5+ adds a 'gcp' format that does.
+spring:
+  config:
+    activate:
+      on-profile: cloud
+logging:
+  structured:
+    format:
+      console: logstash

@@ -1,0 +1,27 @@
+# Unit tests for alert rules. Run: promtool test rules monitoring/tests/alerts_test.yml
+rule_files:
+  - ../rules.yml
+  - ../alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # api-service stops responding from minute 2; orders-service stays healthy
+      - series: 'up{job="api-service"}'
+        values: '1 1 0 0 0 0'
+      - series: 'up{job="orders-service"}'
+        values: '1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: InstanceDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: InstanceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: api-service
+            exp_annotations:
+              summary: "api-service is down"
+              runbook_url: "https://github.com/OWNER/REPO/blob/main/docs/runbooks/instance-down.md"

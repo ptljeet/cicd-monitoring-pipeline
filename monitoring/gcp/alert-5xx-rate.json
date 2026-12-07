@@ -1,0 +1,24 @@
+{
+  "displayName": "Cloud Run - 5xx error ratio above 5%",
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "5xx / all requests > 5% for 2 min",
+      "conditionThreshold": {
+        "filter": "resource.type = \"cloud_run_revision\" AND metric.type = \"run.googleapis.com/request_count\" AND metric.labels.response_code_class = \"5xx\"",
+        "denominatorFilter": "resource.type = \"cloud_run_revision\" AND metric.type = \"run.googleapis.com/request_count\"",
+        "aggregations": [ {"alignmentPeriod":"60s","perSeriesAligner":"ALIGN_RATE","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.service_name"]} ],
+        "denominatorAggregations": [ {"alignmentPeriod":"60s","perSeriesAligner":"ALIGN_RATE","crossSeriesReducer":"REDUCE_SUM","groupByFields":["resource.label.service_name"]} ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.05,
+        "duration": "120s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "1800s" },
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "More than 5% of requests are returning 5xx.\n\nRunbook: docs/runbooks/high-error-rate.md\n\nFirst steps: check Cloud Logging for severity>=ERROR on this service, compare with the latest deploy time, roll back if it started with a deploy."
+  }
+}

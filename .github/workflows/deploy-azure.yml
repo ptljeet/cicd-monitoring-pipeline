@@ -1,0 +1,64 @@
+name: Deploy to Azure Container Apps
+
+# Manual trigger (run it from the Actions tab). CI runs first, then an approval gate, then deploy.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # OIDC login to Azure (federated credential, no client secret)
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+env:
+  ACR: ${{ vars.AZURE_ACR_NAME }}
+  RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+  PREFIX: ${{ vars.AZURE_APP_PREFIX }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    if: ${{ vars.AZURE_ACR_NAME != '' }}
+    runs-on: ubuntu-latest
+    environment: production-azure   # the federated credential trusts this environment name
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build images in ACR (no local Docker needed)
+        run: |
+          for s in api orders web; do
+            az acr build --registry "$ACR" --image "demo-$s:${GITHUB_SHA}" "services/$s"
+          done
+
+      - name: Update API and Orders
+        run: |
+          az containerapp update -n "${PREFIX}-api" -g "$RG" \
+            --image "${ACR}.azurecr.io/demo-api:${GITHUB_SHA}" --set-env-vars APP_VERSION="${GITHUB_SHA}"
+          az containerapp update -n "${PREFIX}-orders" -g "$RG" \
+            --image "${ACR}.azurecr.io/demo-orders:${GITHUB_SHA}" --set-env-vars APP_VERSION="${GITHUB_SHA}"
+
+      - name: Update Web (pointed at the two backends)
+        run: |
+          fqdn () { az containerapp show -n "${PREFIX}-$1" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv; }
+          az containerapp update -n "${PREFIX}-web" -g "$RG" \
+            --image "${ACR}.azurecr.io/demo-web:${GITHUB_SHA}" \
+            --set-env-vars APP_VERSION="${GITHUB_SHA}" API_URL="https://$(fqdn api)" ORDERS_URL="https://$(fqdn orders)"
+
+      - name: Smoke test (and verify the new version is live)
+        run: |
+          fqdn () { az containerapp show -n "${PREFIX}-$1" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv; }
+          curl --fail --silent --show-error --retry 8 --retry-delay 10 "https://$(fqdn api)/health"      | grep -q "${GITHUB_SHA}"
+          curl --fail --silent --show-error --retry 8 --retry-delay 10 "https://$(fqdn orders)/api/ping" | grep -q "${GITHUB_SHA}"
+          curl --fail --silent --show-error --retry 8 --retry-delay 10 "https://$(fqdn web)/config.js"   | grep -q "${GITHUB_SHA}"
+          echo "All three apps are healthy and serving ${GITHUB_SHA}"

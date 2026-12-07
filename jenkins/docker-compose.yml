@@ -1,0 +1,13 @@
+# Start:  docker compose -f jenkins/docker-compose.yml up --build -d
+# UI:     http://localhost:8088   (initial password: docker compose -f jenkins/docker-compose.yml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword)
+# Mounts the host Docker socket so pipeline stages can run containers. Local demo only - never expose this publicly.
+services:
+  jenkins:
+    build: .
+    user: root
+    ports: ["8088:8080", "50000:50000"]
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+volumes:
+  jenkins_home:

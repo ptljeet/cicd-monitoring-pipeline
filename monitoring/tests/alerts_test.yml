@@ -24,4 +24,4 @@ tests:
               job: api-service
             exp_annotations:
               summary: "api-service is down"
-              runbook_url: "https://github.com/OWNER/REPO/blob/main/docs/runbooks/instance-down.md"
+              runbook_url: "https://github.com/ptljeet/cicd-monitoring-pipeline/blob/main/docs/runbooks/instance-down.md"

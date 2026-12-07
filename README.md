@@ -42,14 +42,14 @@ Both deploy jobs skip themselves until the repo variables exist.
 
 ### GCP setup
 ```bash
-PROJECT_ID=my-proj GITHUB_REPO=OWNER/REPO ./scripts/bootstrap-gcp.sh   # prints the variables to add in GitHub
+PROJECT_ID=my-proj GITHUB_REPO=ptljeet/cicd-monitoring-pipeline ./scripts/bootstrap-gcp.sh   # prints the variables to add in GitHub
 ```
 Create GitHub environment `production-gcp` (optionally add yourself as required reviewer), push to `main`.
 Monitoring: `PROJECT_ID=my-proj ALERT_EMAIL=me@example.com ./scripts/setup-gcp-monitoring.sh`
 
 ### Azure setup
 ```bash
-ACR_NAME=myuniqueacr GITHUB_REPO=OWNER/REPO ./scripts/bootstrap-azure.sh   # prints secrets and variables
+ACR_NAME=myuniqueacr GITHUB_REPO=ptljeet/cicd-monitoring-pipeline ./scripts/bootstrap-azure.sh   # prints secrets and variables
 ```
 Create GitHub environment `production-azure`, then Actions -> *Deploy to Azure Container Apps* -> Run workflow.
 Monitoring: `RG=demo-rg ALERT_EMAIL=me@example.com ./scripts/setup-azure-monitoring.sh`; saved log queries in `monitoring/azure/queries.kql`.
@@ -67,4 +67,4 @@ Local demo: `docker compose -f jenkins/docker-compose.yml up --build -d`, then c
 - **Runbooks:** [docs/runbooks](docs/runbooks/README.md) | postmortem template: [docs/postmortems/TEMPLATE.md](docs/postmortems/TEMPLATE.md)
 - Team process: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md), backlog: [docs/BACKLOG.md](docs/BACKLOG.md)
 
-Before publishing: replace `OWNER/REPO` in `monitoring/alerts.yml`, `monitoring/tests/alerts_test.yml` (runbook links) and `.github/CODEOWNERS` with your own.
+Before publishing: replace `ptljeet/cicd-monitoring-pipeline` in `monitoring/alerts.yml`, `monitoring/tests/alerts_test.yml` (runbook links) and `.github/CODEOWNERS` with your own.

@@ -42,14 +42,14 @@ Both deploy jobs skip themselves until the repo variables exist.
 
 ### GCP setup
 ```bash
-PROJECT_ID=my-proj GITHUB_REPO=OWNER/REPO ./scripts/bootstrap-gcp.sh   # prints the variables to add in GitHub
+PROJECT_ID=my-proj GITHUB_REPO=ptljeet/cicd-monitoring-pipeline ./scripts/bootstrap-gcp.sh   # prints the variables to add in GitHub
 ```
 Create GitHub environment `production-gcp` (optionally add yourself as required reviewer), push to `main`.
 Monitoring: `PROJECT_ID=my-proj ALERT_EMAIL=me@example.com ./scripts/setup-gcp-monitoring.sh`
 
 ### Azure setup
 ```bash
-ACR_NAME=myuniqueacr GITHUB_REPO=OWNER/REPO ./scripts/bootstrap-azure.sh   # prints secrets and variables
+ACR_NAME=myuniqueacr GITHUB_REPO=ptljeet/cicd-monitoring-pipeline ./scripts/bootstrap-azure.sh   # prints secrets and variables
 ```
 Create GitHub environment `production-azure`, then Actions -> *Deploy to Azure Container Apps* -> Run workflow.
 Monitoring: `RG=demo-rg ALERT_EMAIL=me@example.com ./scripts/setup-azure-monitoring.sh`; saved log queries in `monitoring/azure/queries.kql`.

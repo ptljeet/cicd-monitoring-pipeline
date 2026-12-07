@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-time GCP setup for the GitHub Actions deploy (keyless auth via Workload Identity Federation).
-# Usage: PROJECT_ID=my-proj GITHUB_REPO=OWNER/REPO ./scripts/bootstrap-gcp.sh
+# Usage: PROJECT_ID=my-proj GITHUB_REPO=ptljeet/cicd-monitoring-pipeline ./scripts/bootstrap-gcp.sh
 set -euo pipefail
-: "${PROJECT_ID:?set PROJECT_ID}" "${GITHUB_REPO:?set GITHUB_REPO (OWNER/REPO)}"
+: "${PROJECT_ID:?set PROJECT_ID}" "${GITHUB_REPO:?set GITHUB_REPO (ptljeet/cicd-monitoring-pipeline)}"
 REGION="${REGION:-us-central1}"; AR_REPO="${AR_REPO:-apps}"; PREFIX="${SERVICE_PREFIX:-demo}"
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 SA="gh-deployer@${PROJECT_ID}.iam.gserviceaccount.com"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One-time Azure setup: resource group, ACR, Container Apps environment (with Log Analytics),
 # a managed identity that can pull from ACR, three Container Apps, and a GitHub OIDC app registration.
-# Usage: ACR_NAME=myuniqueacr GITHUB_REPO=OWNER/REPO ./scripts/bootstrap-azure.sh
+# Usage: ACR_NAME=myuniqueacr GITHUB_REPO=ptljeet/cicd-monitoring-pipeline ./scripts/bootstrap-azure.sh
 set -euo pipefail
-: "${ACR_NAME:?set ACR_NAME (globally unique, lowercase letters/digits)}" "${GITHUB_REPO:?set GITHUB_REPO (OWNER/REPO)}"
+: "${ACR_NAME:?set ACR_NAME (globally unique, lowercase letters/digits)}" "${GITHUB_REPO:?set GITHUB_REPO (ptljeet/cicd-monitoring-pipeline)}"
 RG="${RG:-demo-rg}"; LOC="${LOC:-eastus}"; PREFIX="${APP_PREFIX:-demo}"; ENV_NAME="${PREFIX}-env"
 cd "$(dirname "$0")/.."
 

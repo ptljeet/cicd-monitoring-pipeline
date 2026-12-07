@@ -58,7 +58,7 @@ jobs:
 
       - name: Deploy API (Node)
         id: api
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.PREFIX }}-api
           region: ${{ env.REGION }}
@@ -68,7 +68,7 @@ jobs:
 
       - name: Deploy Orders (Spring Boot)
         id: orders
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.PREFIX }}-orders
           region: ${{ env.REGION }}
@@ -78,7 +78,7 @@ jobs:
 
       - name: Deploy Web (React) - pointed at the two backends
         id: web
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.PREFIX }}-web
           region: ${{ env.REGION }}

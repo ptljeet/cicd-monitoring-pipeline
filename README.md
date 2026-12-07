@@ -67,4 +67,3 @@ Local demo: `docker compose -f jenkins/docker-compose.yml up --build -d`, then c
 - **Runbooks:** [docs/runbooks](docs/runbooks/README.md) | postmortem template: [docs/postmortems/TEMPLATE.md](docs/postmortems/TEMPLATE.md)
 - Team process: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md), backlog: [docs/BACKLOG.md](docs/BACKLOG.md)
 
-Before publishing: replace `OWNER/REPO` in `monitoring/alerts.yml`, `monitoring/tests/alerts_test.yml` (runbook links) and `.github/CODEOWNERS` with your own.

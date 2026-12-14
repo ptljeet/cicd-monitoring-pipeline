@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:26-alpine
 WORKDIR /app
 COPY package*.json ./
 # `npm ci` when a lockfile is committed (reproducible), `npm install` otherwise.
